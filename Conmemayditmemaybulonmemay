@@ -1,0 +1,189 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local LocalPlayer = Players.LocalPlayer
+
+-- ==========================================
+-- 1. CHUẨN BỊ UI CHỐNG MẤT
+-- ==========================================
+pcall(function()
+    StarterGui:SetCore("SendNotification", {
+        Title = "Hub Loaded",
+        Text = "Đã nạp xong Destroyer Hub (Bản Chống Kẹt)!",
+        Duration = 3,
+    })
+end)
+
+local UI_Parent
+if gethui then pcall(function() UI_Parent = gethui() end) end
+if not UI_Parent then
+    local success, core = pcall(function() return game:GetService("CoreGui") end)
+    if success and core then UI_Parent = core else UI_Parent = LocalPlayer:WaitForChild("PlayerGui") end
+end
+
+if UI_Parent:FindFirstChild("FastDestroyerHub") then
+    UI_Parent.FastDestroyerHub:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "FastDestroyerHub"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = UI_Parent
+
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 160, 0, 100)
+MainFrame.Position = UDim2.new(0.5, -80, 0.5, -50)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 8)
+
+local TargetBox = Instance.new("TextBox", MainFrame)
+TargetBox.Size = UDim2.new(0.9, 0, 0, 30)
+TargetBox.Position = UDim2.new(0.05, 0, 0, 10)
+TargetBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+TargetBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+TargetBox.PlaceholderText = "Tên Target..."
+TargetBox.Text = ""
+TargetBox.Font = Enum.Font.GothamBold
+TargetBox.TextSize = 12
+Instance.new("UICorner", TargetBox).CornerRadius = UDim.new(0, 4)
+
+local DestroyBtn = Instance.new("TextButton", MainFrame)
+DestroyBtn.Size = UDim2.new(0.9, 0, 0, 35)
+DestroyBtn.Position = UDim2.new(0.05, 0, 0, 50)
+DestroyBtn.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+DestroyBtn.Text = "HỦY DIỆT: TẮT"
+DestroyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+DestroyBtn.Font = Enum.Font.GothamBold
+DestroyBtn.TextSize = 12
+Instance.new("UICorner", DestroyBtn).CornerRadius = UDim.new(0, 4)
+
+-- ==========================================
+-- 2. HÀM LẤY TARGET
+-- ==========================================
+local function getTarget(text)
+    if text == "" then return nil end
+    text = string.lower(text)
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then
+            if string.sub(string.lower(p.Name), 1, #text) == text or string.sub(string.lower(p.DisplayName), 1, #text) == text then
+                return p
+            end
+        end
+    end
+    return nil
+end
+
+-- ==========================================
+-- 3. VÒNG LẶP CHỐNG KẸT (BULLETPROOF)
+-- ==========================================
+local isDestroying = false
+local args = {[1] = 1}
+
+DestroyBtn.MouseButton1Click:Connect(function()
+    isDestroying = not isDestroying
+    if isDestroying then
+        DestroyBtn.Text = "HỦY DIỆT: BẬT"
+        DestroyBtn.BackgroundColor3 = Color3.fromRGB(60, 255, 60)
+        DestroyBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+    else
+        DestroyBtn.Text = "HỦY DIỆT: TẮT"
+        DestroyBtn.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+        DestroyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.1) do
+        if not isDestroying then continue end
+
+        -- Lấy thông tin TƯƠI NHẤT của bản thân ở tick hiện tại
+        local target = getTarget(TargetBox.Text)
+        local char = LocalPlayer.Character
+        local backpack = LocalPlayer:FindFirstChild("Backpack")
+        
+        -- Nếu chưa load xong map hoặc đang chết, skip tick này ngay
+        if not char or not char:FindFirstChild("HumanoidRootPart") or not backpack then continue end
+        
+        -- [BƯỚC 1]: KIỂM TRA DOGE-FRUIT (LẤY RA NẾU KHÔNG CÓ)
+        local dogeFruit = backpack:FindFirstChild("Doge-Fruit") or char:FindFirstChild("Doge-Fruit")
+        if not dogeFruit then
+            pcall(function() ReplicatedStorage.Save.SavingEvent:FireServer(unpack(args)) end)
+            
+            -- Chờ Fruit xuất hiện (Tối đa 3 giây chống lag)
+            local waitTime = 0
+            while not (backpack:FindFirstChild("Doge-Fruit") or char:FindFirstChild("Doge-Fruit")) and waitTime < 30 and isDestroying do
+                task.wait(0.1)
+                waitTime = waitTime + 1
+            end
+            
+            -- Đợi thêm 1s cho các kiếm khác kịp nạp vào Balo
+            task.wait(1) 
+            continue -- Hết Bước 1, ép vòng lặp chạy lại từ đầu để lấy thông số mới nhất cho an toàn
+        end
+
+        -- [BƯỚC 2]: TẬP HỢP VŨ KHÍ
+        local allTools = {}
+        for _, v in pairs(backpack:GetChildren()) do
+            if v:IsA("Tool") and v.Name ~= "Doge-Fruit" then table.insert(allTools, v) end
+        end
+        for _, v in pairs(char:GetChildren()) do
+            if v:IsA("Tool") and v.Name ~= "Doge-Fruit" then table.insert(allTools, v) end
+        end
+
+        -- Nếu game chưa trả vũ khí về túi, đợi tick sau
+        if #allTools == 0 then continue end
+
+        -- [BƯỚC 3]: ÁP SÁT & XẢ SKILL
+        if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+            -- Bay tới
+            pcall(function()
+                char.HumanoidRootPart.CFrame = target.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3)
+            end)
+            task.wait(0.2) -- Đồng bộ CFrame
+
+            -- Xả skill mọi hướng
+            local keys = {"Z", "X", "C", "V", "N"}
+            for _, tool in pairs(allTools) do
+                for _, key in ipairs(keys) do
+                    -- Dùng FindFirstChild thay vì ngoặc vuông để tránh lỗi vặt làm sập pcall
+                    pcall(function()
+                        if tool:FindFirstChild(key) then
+                            if tool[key]:FindFirstChild("Fire") then tool[key].Fire:FireServer() end
+                            if tool[key]:FindFirstChild("RemoteEvent") then tool[key].RemoteEvent:FireServer() end
+                            tool[key]:FireServer()
+                        end
+                    end)
+                end
+            end
+            task.wait(0.1) -- Chờ server trừ máu
+        end
+
+        -- [BƯỚC 4]: CẤT TRÁI & ÉP RESET AN TOÀN
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        dogeFruit = backpack:FindFirstChild("Doge-Fruit") or char:FindFirstChild("Doge-Fruit")
+        
+        if dogeFruit and hum then
+            pcall(function() hum:EquipTool(dogeFruit) end)
+            task.wait(0.2)
+            
+            -- Ghi nhớ cái xác hiện tại
+            local oldChar = LocalPlayer.Character
+            
+            -- Fire event cất đồ
+            pcall(function() ReplicatedStorage.Save.SavingEvent:FireServer(unpack(args)) end)
+            
+            -- ĐÂY LÀ CHỖ QUAN TRỌNG NHẤT: Đứng im chờ cho đến khi game ĐỔI MỚI CHARACTER
+            local timeout = 0
+            while LocalPlayer.Character == oldChar and isDestroying and timeout < 50 do
+                task.wait(0.1)
+                timeout = timeout + 1
+            end
+            
+            -- Nghỉ ngơi 1 giây sau khi sống lại để game render map
+            task.wait(1)
+        end
+    end
+end)
